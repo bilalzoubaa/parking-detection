@@ -1,0 +1,13 @@
+Connaître, à l'entrée d'un parking, le nombre de places disponibles et leur emplacement permet d'orienter les conducteurs et de réduire la circulation de recherche. Ce projet conçoit une application qui analyse une photo prise depuis un point de vue fixe, indique l'état de chaque place (libre ou occupée) et calcule le nombre de places libres.
+
+Nous utilisons le jeu de données public \textbf{PKLot}, qui fournit des photos de parkings ainsi que la position et l'état de chaque place. Nous fixons un point de vue (une caméra), délimitons la zone à analyser, puis redressons chaque place en une vignette de $64\times 64$ pixels par transformation de perspective. Le problème se ramène alors à une classification binaire de vignettes, suivie d'un simple dénombrement.
+
+Nous comparons quatre approches de \textbf{Machine Learning classique} (HOG + SVM linéaire, HOG + SVM à noyau RBF, LBP + histogrammes HSV + forêt aléatoire, fusion de descripteurs + gradient boosting) et deux approches de \textbf{Deep Learning} (un CNN léger entraîné de zéro et un MobileNetV2 par transfert d'apprentissage). Pour éviter toute fuite de données, le découpage apprentissage / validation / test est effectué par \emph{journées entières}. L'évaluation porte à la fois sur la qualité de la classification de chaque place et sur l'erreur commise sur le nombre total de places libres ; nous montrons notamment que les deux types d'erreurs de classification se compensent partiellement dans le total.
+
+L'application est une interface web (Streamlit) où l'utilisateur charge une photo et obtient l'image annotée (places libres en vert, occupées en rouge), le décompte et le détail par place. Le code, les scripts de reproduction et les tableaux de résultats sont fournis avec ce rapport.
+
+\medskip
+\noindent\textbf{Mots-clés :} PKLot, places de parking, classification d'images, HOG, SVM, réseaux convolutifs, transfert d'apprentissage, comptage.
+
+\medskip
+\noindent\textbf{Abstract.} This project builds an application that analyses a fixed-viewpoint photo of a car park, labels each space as free or occupied and reports the number of free spaces. Using the PKLot dataset, each space is rectified into a small patch and classified by classical ML models (HOG/LBP/colour features with SVM, random forest and gradient boosting) and by deep models (a small CNN and a fine-tuned MobileNetV2). Data are split by whole days to avoid leakage, and errors are analysed both per space and on the displayed total, where false positives and false negatives partially cancel out.

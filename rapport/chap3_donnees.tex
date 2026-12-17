@@ -1,0 +1,39 @@
+\chapter{Données : le jeu PKLot}
+
+\section{Présentation}
+PKLot \cite{almeida2015} regroupe des photographies de parkings prises par des caméras fixes, avec pour chaque image un fichier XML décrivant \textbf{chaque place} : son contour (quatre points), un rectangle orienté équivalent et son état (\texttt{occupied="0"} pour libre, \texttt{"1"} pour occupée). Selon la publication d'origine, le jeu comprend 12\,417 images et 695\,899 places annotées. Les photos, en $1280\times720$ pixels, proviennent de trois points de vue :
+\begin{itemize}
+\item \textbf{PUCPR} : caméra en hauteur, vue d'ensemble d'un grand parking (plus d'une centaine de places) ;
+\item \textbf{UFPR04} et \textbf{UFPR05} : deux caméras à des hauteurs et angles différents sur un autre parking, avec davantage d'occlusions entre véhicules et d'arbres.
+\end{itemize}
+Chaque point de vue a été photographié sous trois conditions : \textbf{Sunny} (ensoleillé, ombres marquées), \textbf{Cloudy} (nuageux, lumière diffuse) et \textbf{Rainy} (pluie). Les images sont classées par jour dans l'arborescence \texttt{<CAMERA>/<METEO>/<AAAA-MM-JJ>/}, et leur nom contient l'horodatage de prise de vue.
+
+\section{Choix du point de vue et de la zone d'analyse}
+Le sujet impose de choisir un point de vue fixe et de délimiter la zone analysée. Nous retenons par défaut la caméra \textbf{PUCPR} : sa hauteur limite les occlusions, ses places sont nombreuses et ses contours sont stables dans le temps. La \textbf{zone d'analyse} est définie par un rectangle $(x_1,y_1,x_2,y_2)$ dans le repère de l'image de référence : seules les places dont le centre y est contenu sont conservées (option \texttt{--roi} du script de préparation). Sans option, toutes les places annotées de la caméra sont analysées. Le choix de la zone est enregistré dans un fichier de configuration (\texttt{configs/spaces\_<CAMERA>.json}) qui est ensuite relu par l'évaluation et par l'application : \textbf{une seule définition de la zone pour toute la chaîne}, ce qui garantit que les nombres affichés et évalués portent sur les mêmes places.
+
+\capture{../results/figures/parking_layout.png}{Image de référence du point de vue retenu et contours des places de la zone d'analyse (en jaune).}
+
+\section{Protocole de découpage sans fuite de données}
+Deux images prises à quelques secondes d'intervalle sont presque identiques. Si l'on tirait les images au hasard entre apprentissage et test, des quasi-doublons se retrouveraient des deux côtés et les scores seraient artificiellement gonflés : c'est une \emph{fuite de données}. Nous appliquons donc trois règles.
+\begin{enumerate}
+\item \textbf{Sous-échantillonnage temporel} : on conserve une image sur dix par jour, avec au plus 20 images par jour, ce qui réduit la redondance et le temps de calcul.
+\item \textbf{Découpage par journées entières} : pour chaque condition météo, les jours sont triés chronologiquement ; les premiers 60\,\% vont à l'apprentissage, les 20\,\% suivants à la validation (réglage du seuil et arrêt anticipé), les derniers 20\,\% au \textbf{test}, jamais utilisé avant l'évaluation finale.
+\item \textbf{Stratification par météo} : chaque jeu contient les trois conditions, afin de pouvoir analyser les erreurs par condition.
+\end{enumerate}
+Un test sur des \emph{jours futurs} est plus proche de l'usage réel qu'un test sur des images tirées au hasard : le système est entraîné sur le passé et utilisé sur des journées qu'il n'a jamais vues.
+
+\section{Extraction des vignettes}
+Chaque place est un quadrilatère orienté dans l'image. Pour obtenir une entrée de taille constante, nous appliquons une \textbf{transformation de perspective} (homographie) qui envoie les quatre sommets du contour sur les coins d'un carré de $64\times64$ pixels. Cela « redresse » la place, quelle que soit son orientation et sa position dans l'image, et normalise l'échelle. La fonction \texttt{extract\_patch} (annexe~B) implémente cette étape avec OpenCV ; les sommets sont d'abord ordonnés (haut-gauche, haut-droit, bas-droit, bas-gauche) à l'aide des sommes et différences de leurs coordonnées.
+
+\capture{../results/figures/dataset_samples.png}{Exemples de vignettes redressées : places libres (ligne du haut) et occupées (ligne du bas).}
+
+\section{Statistiques du jeu retenu}
+\restable{../results/tables/dataset_stats.tex}{Effectifs de chaque jeu après sous-échantillonnage (le test est évalué sur images entières).}{tab:stats}
+\restable{../results/tables/dataset_weather.tex}{Nombre d'images par jeu et par condition météo.}{tab:weather}
+
+\begin{aredig}
+Commenter les tableaux~\ref{tab:stats} et \ref{tab:weather} : \emph{(i)} le déséquilibre entre classes (le pourcentage de places occupées est-il proche de 50\,\% ?) ; \emph{(ii)} l'effet du déséquilibre sur le choix de l'accuracy comme seule métrique ; \emph{(iii)} la répartition des conditions météo entre les jeux.
+\end{aredig}
+
+\section{Difficultés attendues}
+L'inspection des vignettes laisse prévoir plusieurs sources d'erreur : (i) les \textbf{ombres} des arbres et des véhicules voisins sur des places libres ; (ii) les \textbf{véhicules partiellement visibles} car masqués par un voisin ou coupés par la vignette ; (iii) la \textbf{pluie}, qui réduit le contraste et crée des reflets ; (iv) les \textbf{véhicules mal garés} à cheval sur deux places ; (v) les \textbf{erreurs d'annotation} résiduelles. Ces cas sont analysés au chapitre~6 à l'aide de la galerie des erreurs les plus confiantes.

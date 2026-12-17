@@ -1,0 +1,43 @@
+\chapter{Application de démonstration}
+
+\section{Fonctionnalités}
+L'application est une interface web développée avec Streamlit (fichier \texttt{app/streamlit\_app.py}). Elle répond directement à l'exigence du sujet : \emph{l'utilisateur charge une photo et repère les places disponibles sur le parking}. Ses fonctions sont :
+\begin{itemize}
+\item \textbf{chargement d'une photo} (JPG ou PNG) prise depuis le point de vue de la caméra choisie, ou sélection d'une image de démonstration issue du jeu de test ;
+\item \textbf{choix du modèle} parmi ceux de \texttt{models/} (le meilleur de l'évaluation est proposé par défaut) et réglage du \textbf{seuil} de décision par un curseur ;
+\item \textbf{affichage côte à côte} de la photo d'origine et de l'image annotée : places libres en \textcolor{ForestGreen}{vert}, places occupées en \textcolor{red}{rouge}, avec un bandeau « Libres : $x$ / $N$ » ;
+\item \textbf{indicateurs} : places libres, places occupées, total de la zone analysée ;
+\item \textbf{détail par place} (identifiant, état, probabilité d'occupation) et option d'affichage des numéros ;
+\item \textbf{comparaison à la vérité terrain} si le fichier XML PKLot correspondant est fourni : les places mal classées sont entourées en bleu et l'écart sur le total est affiché ;
+\item \textbf{téléchargement} de l'image annotée.
+\end{itemize}
+
+\capture{../results/figures/app_capture.png}{Interface de l'application : photo chargée, places repérées et indicateurs. (Capture d'écran à insérer après lancement de l'application.)}
+
+\section{Architecture logicielle}
+Le code est organisé en un paquet \texttt{parking/} réutilisé par les scripts, l'évaluation et l'application, ce qui garantit que \textbf{le même code} extrait les vignettes en entraînement, en test et en démonstration.
+\begin{table}[H]\centering\small
+\caption{Organisation du dépôt.}
+\begin{tabular}{@{}p{3.7cm}p{9.5cm}@{}}\toprule
+\textbf{Fichier} & \textbf{Rôle}\\ \midrule
+\texttt{parking/pklot.py} & lecture des XML, zone d'analyse, redressement des places, découpage par jours\\
+\texttt{parking/features.py} & descripteurs HOG, LBP, HSV et transformeur scikit-learn\\
+\texttt{parking/ml.py}, \texttt{dl.py} & modèles ML (scikit-learn) et DL (PyTorch), entraînement\\
+\texttt{parking/inference.py} & chargement d'un modèle, analyse d'une image complète\\
+\texttt{parking/viz.py} & dessin des places et du bandeau de comptage\\
+\texttt{parking/metrics.py} & métriques par place et par comptage, choix du seuil\\
+\texttt{scripts/01\_ à 04\_} & préparation, entraînement ML, entraînement DL, évaluation\\
+\texttt{scripts/predict.py} & analyse d'une image en ligne de commande\\
+\texttt{app/streamlit\_app.py} & interface de démonstration\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Fonctionnement d'une analyse}
+Lorsque l'utilisateur charge une photo, la fonction \texttt{analyze\_image} (annexe~B) : (1) redimensionne l'image à la taille de référence si besoin ; (2) extrait une vignette pour chaque place de la zone ; (3) obtient $P(\text{occupée})$ du modèle ; (4) applique le seuil ; (5) compte les places libres. Le dessin des contours est réalisé par \texttt{draw\_overlay}. Sur un ordinateur portable ordinaire, l'analyse d'une image d'une centaine de places prend de l'ordre d'une fraction de seconde pour les modèles légers ; le temps mesuré par place est donné au chapitre~6.
+
+\section{Limites de l'application}
+\begin{itemize}
+\item Le \textbf{point de vue doit être le même} que celui du jeu d'apprentissage : les contours sont fixes. Une caméra déplacée de quelques pixels dégrade déjà les vignettes ; un autre parking exige de redéfinir les places et, idéalement, de réentraîner (voir perspectives).
+\item Une photo de taille différente est \textbf{redimensionnée}, ce qui suppose le même cadrage.
+\item La décision est prise \textbf{place par place}, sans exploiter la cohérence entre voisines ni l'historique temporel.
+\end{itemize}

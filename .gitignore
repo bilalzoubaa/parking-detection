@@ -1,0 +1,12 @@
+# Large datasets
+data/patches_train.npz
+data/patches_val.npz
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Environment variables
+.env

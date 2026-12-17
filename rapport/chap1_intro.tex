@@ -1,0 +1,30 @@
+\chapter{Introduction}
+
+\section{Contexte et motivation}
+Trouver une place de stationnement est une source récurrente de perte de temps, de consommation de carburant et de congestion autour des parkings. Un panneau indiquant, dès l'entrée, le nombre de places libres et leur emplacement permet d'orienter directement les conducteurs vers la bonne zone et d'éviter les tours inutiles.
+
+Deux grandes familles de solutions existent. La première installe un \textbf{capteur par place} (boucle magnétique, ultrason, capteur infrarouge) : elle est fiable mais coûteuse à déployer et à entretenir, car le coût croît avec le nombre de places. La seconde s'appuie sur la \textbf{vision par ordinateur} : une seule caméra, placée en hauteur, observe des dizaines de places à la fois, et un algorithme déduit l'état de chacune à partir de l'image. C'est cette seconde approche qui est étudiée dans ce projet. Son principal défi est la variabilité des conditions de prise de vue : ombres portées, reflets, pluie, changements de luminosité au cours de la journée, véhicules partiellement masqués par leurs voisins.
+
+\section{Problématique et cahier des charges}
+Le sujet du projet (Projet 11) demande de concevoir une application qui \textbf{analyse une photo prise depuis un point de vue fixe, indique l'état de chaque place et calcule le nombre de places libres}. Les exigences sont les suivantes :
+\begin{itemize}
+\item utiliser le jeu \textbf{PKLot}, choisir un point de vue et \textbf{délimiter la zone} analysée ;
+\item \textbf{comparer des approches ML et DL} sur des photos réservées au test, puis analyser les erreurs \emph{à l'échelle des places} et leur effet sur \emph{le nombre total affiché} ;
+\item fournir une \textbf{démonstration} : l'utilisateur charge une photo et voit les places disponibles repérées ;
+\item livrer un rapport, une présentation orale avec démonstration et un code documenté.
+\end{itemize}
+
+La question de recherche peut se formuler ainsi : \emph{quelle famille de méthodes (descripteurs manuels + classifieur classique, ou apprentissage profond) donne la meilleure estimation du nombre de places libres, et comment les erreurs de classification se propagent-elles dans ce total ?}
+
+\section{Démarche et contributions}
+Nous adoptons une démarche en deux temps. Un détecteur de place est supposé inutile : puisque la caméra est fixe, les contours des places sont connus une fois pour toutes (ils sont fournis par PKLot). Le problème est donc réduit à la \textbf{classification binaire de chaque place}, puis au dénombrement des places déclarées libres. Nos contributions sont :
+\begin{enumerate}
+\item un \textbf{pipeline complet et reproductible} : lecture des annotations, redressement des places par transformation de perspective, entraînement, évaluation, application ;
+\item un \textbf{protocole sans fuite de données} : découpage par journées entières et par condition météorologique ;
+\item la \textbf{comparaison de six classifieurs} (quatre ML, deux DL) selon des critères de classification et de comptage ;
+\item une \textbf{analyse de la propagation des erreurs} des places vers le total, avec un modèle probabiliste simple et sa vérification expérimentale ;
+\item une \textbf{interface de démonstration} permettant de charger une photo et de visualiser le résultat.
+\end{enumerate}
+
+\section{Organisation du rapport}
+Le chapitre~2 rappelle les notions nécessaires (descripteurs, classifieurs, réseaux convolutifs) et situe le travail par rapport à la littérature sur PKLot. Le chapitre~3 présente les données et le protocole de découpage. Le chapitre~4 décrit la méthode : extraction des vignettes, modèles et métriques. Le chapitre~5 présente l'application. Le chapitre~6 expose les résultats expérimentaux et l'analyse des erreurs. Le chapitre~7 conclut et propose des perspectives. Les commandes de reproduction et des extraits de code figurent en annexe.

@@ -1,0 +1,58 @@
+\chapter{Fondements théoriques et état de l'art}
+
+Ce chapitre rappelle les outils utilisés dans le projet. Une vignette est une image couleur $x\in\{0,\dots,255\}^{S\times S\times 3}$ ($S=64$), et l'on cherche une fonction $f$ qui, à $x$, associe la probabilité $P(y=1\mid x)$ que la place soit \emph{occupée} ($y=1$) plutôt que \emph{libre} ($y=0$).
+
+\section{Descripteurs classiques}
+\subsection{Histogrammes de gradients orientés (HOG)}
+Le HOG décrit la forme locale par la distribution des orientations de contours \cite{dalal2005}. On calcule le gradient $(G_x,G_y)$ de l'image en niveaux de gris, d'où l'amplitude $m=\sqrt{G_x^2+G_y^2}$ et l'orientation $\theta=\arctan(G_y/G_x)$. L'image est découpée en cellules de $8\times8$ pixels ; dans chacune, on construit un histogramme à 9 classes d'orientation pondéré par $m$. Les cellules sont regroupées en blocs de $2\times 2$ cellules dont l'histogramme concaténé est normalisé (norme L2-Hys), ce qui rend le descripteur robuste aux variations d'éclairage. Pour $S=64$, on obtient $7\times7$ blocs de $36$ valeurs, soit $1764$ dimensions. Un véhicule produit des contours structurés (pare-brise, toit, pare-chocs), alors que l'asphalte nu produit des gradients faibles et désordonnés : le HOG est donc naturellement discriminant.
+
+\subsection{Motifs binaires locaux (LBP)}
+Le LBP encode la texture locale \cite{ojala2002}. Pour chaque pixel $p$ de niveau de gris $g_c$, on compare ses $P=8$ voisins (rayon $R=1$) de niveaux $g_i$ :
+\[
+\mathrm{LBP}_{P,R}(p)=\sum_{i=0}^{P-1} s(g_i-g_c)\,2^i,\qquad s(u)=\begin{cases}1&u\ge 0\\0&u<0.\end{cases}
+\]
+La variante \emph{uniforme} ne retient que les motifs comportant au plus deux transitions $0\leftrightarrow1$ (soit $P+2=10$ classes). Nous calculons un histogramme par cellule d'une grille $4\times4$ et les concaténons ($160$ dimensions). L'asphalte donne une texture fine et homogène, la carrosserie des zones lisses séparées par des arêtes.
+
+\subsection{Histogrammes de couleur (HSV)}
+Nous calculons les histogrammes normalisés (16 classes) des canaux teinte, saturation et valeur, ainsi que leur moyenne et leur écart-type ($54$ dimensions). La couleur apporte une information complémentaire : l'asphalte est peu saturé et de teinte stable, les véhicules sont souvent colorés ou sombres. Elle est cependant sensible à la météo, ce qui justifie l'évaluation par condition (chapitre~6).
+
+\section{Classifieurs classiques}
+\subsection{Machines à vecteurs de support (SVM)}
+Un SVM cherche l'hyperplan $w^\top\phi(x)+b=0$ de marge maximale \cite{cortes1995}. Avec des erreurs tolérées (variables de relâchement $\xi_i$), le problème s'écrit
+\[
+\min_{w,b,\xi}\ \tfrac12\|w\|^2+C\sum_{i=1}^n \xi_i\quad\text{sous}\quad y_i'(w^\top\phi(x_i)+b)\ge 1-\xi_i,\ \ \xi_i\ge0,
+\]
+avec $y_i'=\pm1$. Le paramètre $C$ règle le compromis marge / erreurs. Avec le noyau linéaire, $\phi$ est l'identité et l'entraînement passe à l'échelle ; avec le noyau gaussien $k(x,x')=\exp(-\gamma\|x-x'\|^2)$, la frontière devient non linéaire mais le coût d'entraînement est de l'ordre de $O(n^2)$ à $O(n^3)$, d'où un plafonnement du nombre d'exemples (20\,000) pour ce modèle. Les sorties des SVM sont des scores et non des probabilités ; nous les \emph{calibrons} (régression sigmoïde par validation croisée) afin d'obtenir $P(y=1\mid x)$ et de pouvoir tracer des courbes ROC.
+
+\subsection{Forêts aléatoires}
+Une forêt aléatoire agrège $B$ arbres de décision entraînés sur des échantillons bootstrap, chaque séparation ne considérant qu'un sous-ensemble aléatoire de variables \cite{breiman2001}. La probabilité prédite est la proportion d'arbres votant « occupée ». La moyenne de nombreux arbres décorrélés réduit la variance sans augmenter le biais ; le modèle est peu sensible à l'échelle des variables et fournit une base solide sur des descripteurs hétérogènes (LBP + HSV).
+
+\subsection{Gradient boosting}
+Le boosting construit un modèle additif $F_M(x)=\sum_{m=1}^M \nu\,h_m(x)$ où chaque petit arbre $h_m$ corrige les erreurs résiduelles du modèle précédent en suivant le gradient de la perte \cite{friedman2001}. Nous utilisons l'implémentation à histogrammes de scikit-learn (rapide sur $>10^3$ variables) sur la \emph{fusion} HOG + LBP + HSV.
+
+\section{Réseaux de neurones convolutifs}
+Un CNN apprend lui-même les descripteurs \cite{lecun1998}. Une couche de convolution calcule, pour chaque filtre $K$ de taille $k\times k$, la carte $(I*K)(i,j)=\sum_{u,v}K(u,v)\,I(i+u,j+v)$ ; les poids sont partagés sur toute l'image, ce qui rend la détection invariante à la translation et réduit fortement le nombre de paramètres. Les blocs que nous utilisons enchaînent convolution $3\times3$, \emph{batch normalization} \cite{ioffe2015}, ReLU $\max(0,u)$ et sous-échantillonnage par max-pooling. Une couche de \emph{global average pooling} remplace les couches entièrement connectées, et un unique neurone de sortie produit un logit $z$ ; la probabilité est $\sigma(z)=1/(1+e^{-z})$ et la perte est l'entropie croisée binaire
+\[
+\mathcal L=-\frac1n\sum_{i=1}^n\big[\,w_1\,y_i\log\sigma(z_i)+(1-y_i)\log(1-\sigma(z_i))\,\big],
+\]
+où $w_1$ pondère la classe positive pour compenser un éventuel déséquilibre.
+
+\subsection{Transfert d'apprentissage et MobileNetV2}
+Un réseau pré-entraîné sur ImageNet \cite{deng2009} a déjà appris des filtres génériques (arêtes, textures, parties d'objets, dont des véhicules). On remplace sa couche finale par un neurone de sortie, on entraîne d'abord seulement cette tête puis on \emph{dégèle} tout le réseau avec un taux d'apprentissage réduit (fine-tuning). Nous utilisons \textbf{MobileNetV2} \cite{sandler2018}, conçu pour les systèmes embarqués : il remplace la convolution standard par une convolution séparable en profondeur (\emph{depthwise} puis $1\times1$ \emph{pointwise}), dont le coût relatif est $\frac1{C_{out}}+\frac1{k^2}$, soit environ $1/8$ à $1/9$ pour $k=3$, et utilise des blocs résiduels inversés avec goulot linéaire. Avec environ 2,2 millions de paramètres une fois sa tête d'origine retirée, il convient à un déploiement sur le matériel d'un parking.
+
+\section{État de l'art sur PKLot}
+Le jeu PKLot a été introduit par Almeida et al. \cite{almeida2015}, qui y évaluent des descripteurs de texture (LBP, LPQ) avec des SVM et montrent que la généralisation d'un parking à un autre reste difficile. Amato et al. \cite{amato2017} proposent \textbf{mAlexNet}, un CNN réduit inspiré d'AlexNet, destiné à tourner sur de petites cartes embarquées, et mettent l'accent sur le test croisé entre parkings. Les travaux suivants emploient des CNN plus profonds, des détecteurs d'objets (détection directe des voitures) ou des modèles qui exploitent le contexte des places voisines. Notre travail se situe dans la lignée de ces comparaisons ML / DL par place, avec deux apports : un protocole de découpage par journées entières, et une analyse explicite de l'effet des erreurs sur le \emph{total} affiché, grandeur réellement utile à l'utilisateur.
+
+\section{Métriques d'évaluation}
+\subsection{À l'échelle des places}
+En prenant « occupée » comme classe positive, on note VP, FP, VN, FN les effectifs de la matrice de confusion. Alors
+\[
+\text{Accuracy}=\frac{VP+VN}{VP+FP+VN+FN},\quad
+\text{Précision}=\frac{VP}{VP+FP},\quad
+\text{Rappel}=\frac{VP}{VP+FN},\quad
+F_1=\frac{2\,\text{Préc.}\cdot\text{Rappel}}{\text{Préc.}+\text{Rappel}}.
+\]
+L'\textbf{AUC} est l'aire sous la courbe ROC, qui trace le taux de vrais positifs en fonction du taux de faux positifs lorsque le seuil de décision varie ; elle mesure la qualité du classement indépendamment du seuil.
+
+\subsection{À l'échelle du comptage}
+Pour chaque image, soit $F$ le vrai nombre de places libres et $\hat F$ le nombre prédit. L'erreur signée est $e=\hat F-F$. Nous rapportons l'erreur absolue moyenne $\mathrm{MAE}=\frac1m\sum|e|$, l'erreur quadratique $\mathrm{RMSE}=\sqrt{\frac1m\sum e^2}$, le \textbf{biais} $\frac1m\sum e$ (sur- ou sous-estimation systématique), le pourcentage d'images où le total est \emph{exact} ($e=0$) et celui où $|e|\le2$.

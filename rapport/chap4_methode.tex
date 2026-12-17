@@ -1,0 +1,89 @@
+\chapter{Méthode}
+
+\section{Architecture globale}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=0.55cm, >=Stealth,
+  box/.style={draw=bleuACM, fill=bleuACM!8, rounded corners=3pt, minimum height=1.3cm, minimum width=2.1cm, align=center, font=\small}]
+\node[box] (img) {Photo\\(point de vue fixe)};
+\node[box, right=of img] (roi) {Zone\\d'analyse\\(contours)};
+\node[box, right=of roi] (pat) {Vignettes\\redressées\\$64\times64$};
+\node[box, right=of pat] (clf) {Classifieur\\ML ou DL};
+\draw[->] (img)--(roi); \draw[->] (roi)--(pat); \draw[->] (pat)--(clf);
+\node[box, below=0.9cm of roi] (cnt) {Décompte\\des places libres};
+\node[box, right=of cnt] (vis) {Image annotée\\vert / rouge};
+\draw[->] (clf.south) |- ($(clf.south)+(0,-0.45)$) -| (cnt.north east);
+\draw[->] (cnt)--(vis);
+\end{tikzpicture}
+\caption{Chaîne de traitement : chaque place de la zone est redressée, classée, puis les résultats sont comptés et affichés.}\label{fig:pipeline}
+\end{figure}
+
+Le point de vue étant fixe, les contours des places sont connus : il n'y a pas d'étape de détection. L'image est d'abord ramenée à la taille de référence ($1280\times720$) si nécessaire, puis chaque place est redressée en vignette, classée, et le nombre de places libres est la somme des décisions. Cette factorisation présente deux avantages : un modèle de classification sur de petites vignettes est léger, et une erreur reste \emph{locale} à une place.
+
+\section{Modèles de Machine Learning classique}
+Quatre chaînes sont comparées (tableau~\ref{tab:mlmodels}). Elles sont construites comme des \texttt{Pipeline} scikit-learn : extraction des descripteurs, normalisation éventuelle, classifieur.
+\begin{table}[H]\centering\small
+\caption{Modèles ML comparés.}\label{tab:mlmodels}
+\begin{tabular}{@{}llll@{}}\toprule
+\textbf{Nom} & \textbf{Descripteurs} & \textbf{Classifieur} & \textbf{Dim.}\\ \midrule
+\texttt{hog\_linsvm} & HOG & SVM linéaire calibré ($C=0{,}1$) & 1764\\
+\texttt{hog\_rbfsvm} & HOG & PCA(150) + SVM RBF ($C=5$) & 150\\
+\texttt{lbp\_hsv\_rf} & LBP + HSV & Forêt aléatoire (300 arbres) & 214\\
+\texttt{fusion\_hgb} & HOG + LBP + HSV & Gradient boosting (300 itér.) & 1978\\ \bottomrule
+\end{tabular}
+\end{table}
+Les descripteurs HOG sont standardisés avant le SVM ; l'ACP à 150 composantes accélère le noyau RBF. Les hyperparamètres sont volontairement raisonnables et non optimisés finement : le but est la \emph{comparaison de familles}, pas la chasse au dernier point de score. Ils peuvent être réglés sur le jeu de validation (par exemple par recherche aléatoire).
+
+\section{Modèles de Deep Learning}
+\subsection{CNN léger entraîné de zéro (\texttt{small\_cnn})}
+Le réseau compte quatre blocs convolution--BN--ReLU--max-pooling (16, 32, 64 puis 128 filtres), un \emph{global average pooling}, une couche de \emph{dropout} ($p=0{,}3$) et un neurone de sortie, soit environ $9{,}8\times10^4$ paramètres. L'entrée est la vignette $64\times64$.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=0.35cm, >=Stealth,
+  b/.style={draw=bleuACM, fill=bleuACM!10, rounded corners=2pt, minimum height=1.1cm, align=center, font=\scriptsize, inner sep=3pt}]
+\node[b] (in) {Entrée\\$64{\times}64{\times}3$};
+\node[b, right=of in] (c1) {Conv 16\\BN, ReLU\\Pool};
+\node[b, right=of c1] (c2) {Conv 32\\BN, ReLU\\Pool};
+\node[b, right=of c2] (c3) {Conv 64\\BN, ReLU\\Pool};
+\node[b, right=of c3] (c4) {Conv 128\\BN, ReLU\\Pool};
+\node[b, right=of c4] (gap) {GAP\\Dropout\\Dense 1};
+\node[b, right=of gap] (out) {$\sigma(z)$\\P(occ.)};
+\foreach \a/\b in {in/c1,c1/c2,c2/c3,c3/c4,c4/gap,gap/out}{\draw[->] (\a)--(\b);}
+\end{tikzpicture}
+\caption{Architecture du CNN léger.}\label{fig:cnn}
+\end{figure}
+
+\subsection{MobileNetV2 par transfert d'apprentissage (\texttt{mobilenetv2})}
+Les vignettes sont agrandies à $96\times96$ pixels (le réseau a été conçu pour des images plus grandes) et normalisées avec les statistiques d'ImageNet. La couche de classification est remplacée par \emph{dropout} + une couche dense à un neurone. L'entraînement se déroule en deux phases : 2 époques avec le \emph{backbone} gelé (seule la tête est apprise), puis dégel complet avec un taux d'apprentissage divisé par 10.
+
+\subsection{Procédure d'entraînement commune}
+\begin{itemize}
+\item \textbf{Perte} : entropie croisée binaire avec pondération de la classe positive $w_1=N_{libres}/N_{occupées}$.
+\item \textbf{Optimiseur} : AdamW \cite{loshchilov2019}, décroissance en cosinus du taux d'apprentissage, 15 époques au plus, lots de 128.
+\item \textbf{Augmentation} : miroir horizontal, variations de luminosité et de contraste, petite translation, afin de simuler les changements d'éclairage et les légers décalages de cadrage.
+\item \textbf{Arrêt anticipé} sur le $F_1$ de validation (patience de 5 époques) ; le meilleur point de contrôle est conservé.
+\item \textbf{Graine fixée} (42) pour la reproductibilité.
+\end{itemize}
+
+\section{Choix du seuil de décision}
+Une place est déclarée occupée si $P(y=1\mid x)\ge\tau$. Plutôt que de fixer $\tau=0{,}5$, nous choisissons pour chaque modèle le seuil qui maximise le $F_1$ sur la \textbf{validation} (en cas d'égalité, le plus proche de 0,5). Le seuil n'est jamais réglé sur le test. L'application permet de le modifier avec un curseur.
+
+\section{Propagation des erreurs vers le nombre de places libres}
+\label{sec:propagation}
+Considérons une image comportant $N$ places, dont $N_f$ libres et $N_o=N-N_f$ occupées. Notons $a$ le nombre de places libres déclarées occupées (faux positifs de la classe « occupée ») et $b$ le nombre de places occupées déclarées libres. Le nombre de places libres affiché est
+\[
+\hat F=N_f-a+b,\qquad\text{donc}\qquad e=\hat F-F=b-a,\qquad |e|\le a+b.
+\]
+\textbf{Les deux types d'erreur se compensent} : un modèle peut se tromper sur plusieurs places et afficher pourtant le bon total. Si l'on suppose, à titre de modèle simplifié, que chaque place libre est mal classée avec la probabilité $r_f$ et chaque place occupée avec la probabilité $r_o$, indépendamment, alors
+\[
+\mathbb E[e]=N_o\,r_o-N_f\,r_f,\qquad
+\mathrm{Var}[e]=N_o\,r_o(1-r_o)+N_f\,r_f(1-r_f).
+\]
+Le \textbf{biais} sur le total s'annule lorsque $N_o r_o=N_f r_f$ ; il devient positif (on affiche trop de places libres) si le modèle manque plus souvent les véhicules que ce qu'il invente de véhicules fantômes, ce qui est le cas critique pour l'utilisateur, qui se rend vers une place qu'il croit libre. L'écart-type de $e$ croît comme $\sqrt N$ alors que le nombre de places croît comme $N$ : l'\emph{erreur relative} sur le total décroît quand le parking grandit.
+
+\emph{Exemple illustratif (valeurs hypothétiques)} : avec $N=100$, $N_f=40$, $N_o=60$, $r_f=3\,\%$ et $r_o=2\,\%$, on attend environ $1{,}2$ place libre déclarée occupée et $1{,}2$ place occupée déclarée libre : $\mathbb E[e]=0$ et $\sigma_e\approx1{,}5$, alors que 97,4\,\% des places sont bien classées. Dans la pratique, les erreurs sont \emph{corrélées} (une ombre ou une averse affecte plusieurs places voisines), ce qui épaissit les queues de la distribution de $e$ ; c'est ce que l'évaluation expérimentale permet de mesurer. Nous définissons enfin le \textbf{taux de compensation}
+\[
+\kappa=1-\frac{\sum_{\text{images}}|e|}{\sum_{\text{images}}(a+b)}\in[0,1],
+\]
+qui vaut 0 lorsqu'aucune erreur ne se compense et 1 lorsque toutes se compensent.
+
+\section{Protocole expérimental}
+Tous les modèles sont évalués \textbf{sur les mêmes images de test}, dont les journées n'apparaissent ni dans l'apprentissage ni dans la validation. Pour chaque modèle, nous mesurons les métriques de classification des places, les métriques de comptage de la section~\ref{sec:propagation}, le temps d'inférence par place et la répartition des erreurs par condition météo. Le « meilleur » modèle (celui qui alimente l'application) est celui qui maximise le $F_1$ de la classe « occupée », avec, en cas d'égalité à $10^{-4}$ près, la plus petite MAE de comptage.

@@ -1,0 +1,76 @@
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliographie}
+\bibitem{almeida2015} P.~R.~L. de Almeida, L.~S. Oliveira, A.~S. Britto Jr., E.~J. Silva Jr., A.~L. Koerich. \emph{PKLot -- A robust dataset for parking lot classification}. Expert Systems with Applications, 42(11), 2015.
+\bibitem{amato2017} G.~Amato, F.~Carrara, F.~Falchi, C.~Gennaro, C.~Meghini, C.~Vairo. \emph{Deep learning for decentralized parking lot occupancy detection}. Expert Systems with Applications, 72, 2017.
+\bibitem{dalal2005} N.~Dalal, B.~Triggs. \emph{Histograms of oriented gradients for human detection}. CVPR, 2005.
+\bibitem{ojala2002} T.~Ojala, M.~Pietikäinen, T.~Mäenpää. \emph{Multiresolution gray-scale and rotation invariant texture classification with local binary patterns}. IEEE TPAMI, 24(7), 2002.
+\bibitem{cortes1995} C.~Cortes, V.~Vapnik. \emph{Support-vector networks}. Machine Learning, 20(3), 1995.
+\bibitem{breiman2001} L.~Breiman. \emph{Random forests}. Machine Learning, 45(1), 2001.
+\bibitem{friedman2001} J.~H. Friedman. \emph{Greedy function approximation: a gradient boosting machine}. Annals of Statistics, 29(5), 2001.
+\bibitem{lecun1998} Y.~LeCun, L.~Bottou, Y.~Bengio, P.~Haffner. \emph{Gradient-based learning applied to document recognition}. Proceedings of the IEEE, 86(11), 1998.
+\bibitem{ioffe2015} S.~Ioffe, C.~Szegedy. \emph{Batch normalization: accelerating deep network training by reducing internal covariate shift}. ICML, 2015.
+\bibitem{deng2009} J.~Deng, W.~Dong, R.~Socher, L.-J. Li, K.~Li, L.~Fei-Fei. \emph{ImageNet: a large-scale hierarchical image database}. CVPR, 2009.
+\bibitem{sandler2018} M.~Sandler, A.~Howard, M.~Zhu, A.~Zhmoginov, L.-C. Chen. \emph{MobileNetV2: inverted residuals and linear bottlenecks}. CVPR, 2018.
+\bibitem{loshchilov2019} I.~Loshchilov, F.~Hutter. \emph{Decoupled weight decay regularization}. ICLR, 2019.
+\bibitem{sklearn2011} F.~Pedregosa et al. \emph{Scikit-learn: machine learning in Python}. JMLR, 12, 2011.
+\bibitem{pytorch2019} A.~Paszke et al. \emph{PyTorch: an imperative style, high-performance deep learning library}. NeurIPS, 2019.
+\end{thebibliography}
+
+\appendix
+\chapter{Reproduction des expériences}
+\noindent Environnement : Python 3.10 ou supérieur ; \texttt{pip install -r requirements.txt}. Le jeu PKLot est à télécharger séparément (voir le sujet) et à décompresser de sorte que le dossier \texttt{PKLot/PKLot/PUCPR/} existe.
+\begin{lstlisting}
+# 1. Preparation : decoupage par jours, vignettes, configuration des places
+python scripts/01_prepare_data.py --root PKLot/PKLot --camera PUCPR --step 10 --max-per-day 20
+#    (zone restreinte : ajouter --roi x1,y1,x2,y2)
+
+# 2. Modeles ML classiques
+python scripts/02_train_ml.py
+
+# 3. Modeles Deep Learning (PyTorch requis ; GPU conseille)
+python scripts/03_train_dl.py --epochs 15
+
+# 4. Evaluation sur le test : tableaux, figures, meilleur modele
+python scripts/04_evaluate.py
+
+# 5. Application de demonstration
+streamlit run app/streamlit_app.py
+
+# 6. Compilation du rapport (les tableaux/figures de results/ sont inseres)
+cd rapport && pdflatex main && pdflatex main
+\end{lstlisting}
+Pour tester rapidement le code sans télécharger PKLot, \texttt{scripts/make\_synthetic\_pklot.py} génère un mini-jeu \emph{factice} au même format. Ses résultats n'ont aucune valeur scientifique et ne doivent pas figurer dans le rapport.
+
+\chapter{Extraits de code}
+\section*{Redressement d'une place (\texttt{parking/pklot.py})}
+\begin{lstlisting}[language=Python]
+def extract_patch(img_bgr, contour, size=64):
+    src = order_points(contour)                 # TL, TR, BR, BL
+    dst = np.array([[0, 0], [size-1, 0], [size-1, size-1], [0, size-1]],
+                   dtype=np.float32)
+    M = cv2.getPerspectiveTransform(src, dst)   # homographie 3x3
+    patch = cv2.warpPerspective(img_bgr, M, (size, size),
+                                flags=cv2.INTER_AREA,
+                                borderMode=cv2.BORDER_REPLICATE)
+    return cv2.cvtColor(patch, cv2.COLOR_BGR2RGB)
+\end{lstlisting}
+\section*{Analyse d'une image (\texttt{parking/inference.py})}
+\begin{lstlisting}[language=Python]
+def analyze_image(img_bgr, spaces, clf, ref_size=None, threshold=None):
+    if ref_size and (img_bgr.shape[1], img_bgr.shape[0]) != tuple(ref_size):
+        img_bgr = cv2.resize(img_bgr, tuple(ref_size),
+                             interpolation=cv2.INTER_AREA)
+    thr = clf.threshold if threshold is None else threshold
+    probs = clf.predict_proba(extract_patches(img_bgr, spaces))
+    occ = (probs >= thr).astype(int)
+    return {"image": img_bgr, "prob_occupied": probs, "occupied": occ,
+            "n_total": len(spaces), "n_free": int((occ == 0).sum()),
+            "n_occupied": int(occ.sum()), "threshold": thr}
+\end{lstlisting}
+\section*{Erreur sur le total (\texttt{parking/metrics.py})}
+\begin{lstlisting}[language=Python]
+d["pred"] = (d["p"] >= thr).astype(int)
+d["free_to_occ"] = ((d["y"] == 0) & (d["pred"] == 1)).astype(int)  # a
+d["occ_to_free"] = ((d["y"] == 1) & (d["pred"] == 0)).astype(int)  # b
+g["err"] = g["pred_free"] - g["true_free"]                         # b - a
+\end{lstlisting}

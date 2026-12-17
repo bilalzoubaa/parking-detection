@@ -1,0 +1,15 @@
+\chapter{Conclusion et perspectives}
+
+Ce projet a conçu, de bout en bout, une application qui repère les places libres d'un parking à partir d'une photo prise depuis un point de vue fixe. En s'appuyant sur les contours de places fournis par PKLot, le problème a été ramené à une classification binaire de vignettes redressées par transformation de perspective, suivie d'un dénombrement. Quatre chaînes de Machine Learning classique (HOG, LBP et couleur avec SVM, forêt aléatoire et boosting) et deux modèles de Deep Learning (CNN léger et MobileNetV2 par transfert) ont été comparés selon un protocole sans fuite de données, par découpage en journées entières.
+
+Sur le plan méthodologique, la contribution principale est l'analyse du lien entre \emph{erreurs par place} et \emph{total affiché} : le nombre de places libres est la différence entre deux types d'erreurs qui se compensent, ce qui explique qu'un modèle imparfait par place puisse offrir un comptage précis, mais aussi qu'un biais systématique (davantage de véhicules manqués que de véhicules inventés) conduise à surestimer la disponibilité. Cette analyse, formalisée à la section~\ref{sec:propagation}, est confrontée aux mesures du chapitre~6. L'application de démonstration permet enfin de charger une photo, de visualiser l'état de chaque place et de comparer, si l'annotation est disponible, la décision à la vérité terrain.
+
+\section*{Perspectives}
+\begin{itemize}
+\item \textbf{Généralisation inter-parkings} : entraîner sur une caméra et tester sur les autres, puis réduire l'écart par adaptation de domaine ou fine-tuning avec peu d'exemples du nouveau parking.
+\item \textbf{Exploiter le temps} : lisser les décisions sur quelques images successives (vote majoritaire, filtre de Kalman sur l'occupation) pour supprimer les erreurs ponctuelles dues à un passant ou à une ombre.
+\item \textbf{Exploiter le contexte spatial} : modéliser l'occlusion par les voisines (réseau sur plusieurs places, ou segmentation globale) plutôt que de classer chaque place isolément.
+\item \textbf{Se passer des contours} : détecter directement les véhicules (YOLO, Faster R-CNN) et les associer aux places, afin de gérer un changement de caméra sans annotation des places.
+\item \textbf{Calibration et incertitude} : afficher un intervalle sur le total (par exemple $\hat F\pm\sigma_e$ d'après la section~\ref{sec:propagation}) plutôt qu'un nombre unique, et régler le seuil pour contrôler le biais.
+\item \textbf{Déploiement embarqué} : quantification en 8 bits et export ONNX / TFLite du modèle retenu pour un traitement sur le boîtier de la caméra.
+\end{itemize}

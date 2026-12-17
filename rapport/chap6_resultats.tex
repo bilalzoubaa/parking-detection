@@ -1,0 +1,48 @@
+\chapter{Résultats expérimentaux}
+
+\section{Configuration}
+Les résultats de ce chapitre sont produits automatiquement par \texttt{scripts/04\_evaluate.py} (tableaux dans \texttt{results/tables/}, figures dans \texttt{results/figures/}) et \textbf{insérés tels quels} dans ce rapport : aucun chiffre n'est saisi à la main. L'évaluation porte sur \ntestimg{} images de test, soit \ntestspaces{} places, appartenant à des journées absentes de l'apprentissage et de la validation. Le meilleur modèle selon le critère du chapitre~4 est \textbf{\bestmodel}.
+
+\begin{aredig}
+Les tableaux et figures ci-dessous apparaissent après l'exécution des scripts 01 à 04 (voir annexe~A) puis une recompilation du rapport. Les paragraphes « Analyse » doivent ensuite être \emph{rédigés à partir des chiffres obtenus} : ils contiennent la grille de lecture à suivre. Les cadres rouges signalent les éléments encore manquants.
+\end{aredig}
+
+\section{Classification de chaque place}
+\restable{../results/tables/patch_metrics.tex}{Métriques de classification sur les places du jeu de test (classe positive : occupée). \textbf{Gras} : meilleure valeur de la colonne.}{tab:patch}
+\captionw{../results/figures/roc.png}{Courbes ROC des modèles sur le test (échelle zoomée sur la zone utile).}{0.7}
+
+\paragraph{Analyse.} Pour le meilleur modèle, l'accuracy atteint \bestacc\,\% et le $F_1$ de la classe « occupée » vaut \bestfone. À rédiger : comparer les familles ML et DL (écart de $F_1$ et d'AUC, coût en temps d'inférence et en nombre de paramètres) ; indiquer si le gain du transfert d'apprentissage sur le CNN entraîné de zéro justifie le surcoût ; vérifier que les modèles à descripteurs manuels restent compétitifs, ce qui est classique sur ce type de tâche à faible variabilité de forme.
+
+\section{Types d'erreurs par place}
+\restable{../results/tables/confusion_counts.tex}{Matrice de confusion (effectifs) par modèle. FP : place libre vue occupée ; FN : place occupée vue libre.}{tab:conf}
+\captionw{../results/figures/errors_gallery.png}{Les douze erreurs les plus « confiantes » du meilleur modèle (titre : type d'erreur et probabilité prédite).}{0.95}
+
+\paragraph{Analyse.} À rédiger à partir de la galerie : classer les erreurs observées selon les causes attendues au chapitre~3 (ombres, occlusions, pluie, véhicule mal garé, erreur d'annotation) et indiquer laquelle domine. Comparer FP et FN : un modèle qui commet plus de FN que de FP \emph{surestime} le nombre de places libres.
+
+\section{Effet des erreurs sur le nombre total de places libres}
+\restable{../results/tables/count_metrics.tex}{Erreur sur le nombre de places libres par image. MAE, RMSE et biais sont en nombre de places ; « Exact » : images dont le total est correct ; « Compens. » : taux de compensation $\kappa$ défini au chapitre~4.}{tab:count}
+\captionw{../results/figures/count_scatter.png}{Nombre de places libres prédit en fonction du nombre réel, par image de test (diagonale : prédiction parfaite).}{0.95}
+\captionw{../results/figures/count_error_hist.png}{Distribution de l'erreur signée sur le total (prédit moins réel).}{0.7}
+\captionw{../results/figures/error_propagation.png}{Meilleur modèle : par image, places libres vues occupées (barres négatives), occupées vues libres (barres positives) et erreur nette sur le total (courbe noire).}{0.85}
+
+\paragraph{Analyse.} Pour le meilleur modèle, l'erreur absolue moyenne sur le total est de \bestmae{} place par image et \bestcomp\,\% des erreurs individuelles se compensent dans le total. À rédiger : (i) comparer la MAE de comptage au nombre d'erreurs par place (tableau~\ref{tab:conf}) pour illustrer la compensation prévue à la section~\ref{sec:propagation} ; (ii) interpréter le \emph{biais} (le total est-il plutôt surestimé ou sous-estimé ?) et son effet pour l'automobiliste ; (iii) confronter l'histogramme des erreurs à la prédiction du modèle binomial : des queues plus épaisses que prévu trahissent des erreurs corrélées (une ombre ou une averse touchant plusieurs places à la fois).
+
+\section{Robustesse selon la météo}
+\restable{../results/tables/by_weather.tex}{MAE de comptage et $F_1$ par condition météo.}{tab:meteo}
+\captionw{../results/figures/mae_by_weather.png}{Erreur de comptage (MAE) par condition météo et par modèle.}{0.7}
+
+\paragraph{Analyse.} À rédiger : identifier la condition la plus difficile ; comparer la sensibilité des descripteurs de couleur (HSV) et des descripteurs de forme (HOG) ; vérifier si le modèle DL est plus robuste à la pluie, comme l'augmentation de luminosité et de contraste le laisse espérer.
+
+\section{Coût de calcul}
+La dernière colonne du tableau~\ref{tab:patch} donne le temps d'inférence par place (en millisecondes), mesuré sur la machine d'exécution. Comme le comptage d'une image revient à $N$ inférences indépendantes, le temps de traitement d'une photo vaut approximativement $N$ fois ce temps ; les modèles légers (SVM linéaire, CNN léger, MobileNetV2) sont compatibles avec une actualisation de l'état du parking toutes les quelques secondes. L'apprentissage, lui, est enregistré dans les fichiers \texttt{models/*.json}.
+
+\section{Exemples de sortie de l'application}
+\captionw{../results/figures/demo_overlay_1.jpg}{Exemple de sortie sur une image de test : vert = libre, rouge = occupée, contour bleu = place mal classée.}{0.9}
+
+\section{Discussion et limites}
+\begin{itemize}
+\item \textbf{Validité interne.} Le découpage par journées évite la fuite de données ; néanmoins, tous les jours viennent d'un même parking et d'une même période : les résultats mesurent une généralisation \emph{dans le temps}, pas \emph{d'un parking à un autre}. Une évaluation inter-caméras (entraîner sur PUCPR, tester sur UFPR04/05) est la suite naturelle et il faut s'attendre à une baisse de performance \cite{almeida2015,amato2017}.
+\item \textbf{Hyperparamètres.} Les modèles ne sont pas réglés finement ; les écarts faibles entre modèles doivent être interprétés avec prudence, d'autant que l'échantillon de test est un ensemble de jours limité. Plusieurs graines et un intervalle de confiance (bootstrap par journée) renforceraient les conclusions.
+\item \textbf{Vérité terrain.} Les annotations PKLot peuvent comporter des erreurs ; une partie des « erreurs » du modèle peut être imputable à l'étiquette.
+\item \textbf{Contexte ignoré.} Chaque place est classée isolément : un lissage temporel (vote sur quelques images) ou spatial réduirait les erreurs ponctuelles.
+\end{itemize}

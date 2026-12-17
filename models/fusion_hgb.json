@@ -1,0 +1,24 @@
+{
+ "name": "fusion_hgb",
+ "family": "ML",
+ "threshold": 0.95,
+ "train_seconds": 57.0924859046936,
+ "n_train": 13793,
+ "val": {
+  "n": 6105,
+  "accuracy": 0.9944307944307944,
+  "balanced_accuracy": 0.9944869119581776,
+  "precision_occ": 0.9916201117318436,
+  "recall_occ": 0.9947958366693355,
+  "f1_occ": 0.9932054356514788,
+  "precision_free": 0.9963878855237566,
+  "recall_free": 0.9941779872470197,
+  "f1_free": 0.9952817096863724,
+  "auc": 0.9996747051092496,
+  "tn": 3586,
+  "fp": 21,
+  "fn": 13,
+  "tp": 2485,
+  "threshold": 0.95
+ }
+}

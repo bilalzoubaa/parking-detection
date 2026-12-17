@@ -1,0 +1,121 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern,textcomp,microtype}
+\usepackage{amsmath,amssymb}
+
+\setlength{\headheight}{14.5pt}
+\usepackage[top=2.5cm,bottom=2.5cm,left=3cm,right=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+\usepackage[dvipsnames]{xcolor}
+\definecolor{bleuACM}{RGB}{52,152,219}
+\definecolor{grisClair}{RGB}{245,245,245}
+\definecolor{grisTexte}{RGB}{100,100,100}
+\usepackage[most]{tcolorbox}
+\usepackage{graphicx,float,booktabs,tabularx,listings,array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,calc,fit}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{grisTexte}{AIT TALEB Ibrahim -- IDSI S5}}
+\fancyhead[R]{\small\textcolor{grisTexte}{Projet 11 -- Places de parking}}
+\fancyfoot[C]{\thepage}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{grisClair},
+  frame=single, rulecolor=\color{bleuACM}, breaklines=true,
+  columns=fullflexible, keepspaces=true}
+
+% Titres de chapitres compacts (même design que le compte rendu de TP)
+\makeatletter
+\def\@makechapterhead#1{{\Large\bfseries\color{bleuACM}\thechapter.\ #1\par}\vspace{0.5cm}}
+\def\@makeschapterhead#1{{\Large\bfseries\color{bleuACM}#1\par}\vspace{0.5cm}}
+\makeatother
+
+\newtcolorbox{question}[1]{title={\textbf{#1}}, colback=grisClair,
+  colframe=bleuACM, coltitle=white, breakable}
+
+% Capture : l'image s'affiche si le fichier existe, sinon un cadre rouge l'indique
+\newcommand{\capture}[2]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{#1}{\includegraphics[width=\linewidth,height=0.31\textheight,keepaspectratio]{#1}}%
+  {\fbox{\parbox[c][3.5cm][c]{0.9\linewidth}{\centering\textcolor{red}{Figure à générer : \texttt{\detokenize{#1}}}}}}
+  \caption{#2}
+  \end{figure}}
+\newcommand{\captionw}[3]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{#1}{\includegraphics[width=#3\linewidth,height=0.31\textheight,keepaspectratio]{#1}}%
+  {\fbox{\parbox[c][3.5cm][c]{0.9\linewidth}{\centering\textcolor{red}{Figure à générer : \texttt{\detokenize{#1}}}}}}
+  \caption{#2}
+  \end{figure}}
+\newcommand{\logo}[2]{\IfFileExists{#1}{\includegraphics[width=#2]{#1}}{\fbox{\texttt{\detokenize{#1}}}}}
+
+% Tableau de résultats généré par scripts/04_evaluate.py (results/tables/*.tex)
+\newcommand{\restable}[3]{%
+  \begin{table}[H]\centering\caption{#2}\label{#3}
+  \IfFileExists{#1}{\input{#1}}{\fbox{\parbox[c][1.8cm][c]{0.9\linewidth}{\centering\textcolor{red}{Tableau à générer : exécuter \texttt{scripts/04\_evaluate.py}}}}}
+  \end{table}}
+
+% Chiffres du meilleur modèle (macros écrites automatiquement après l'évaluation)
+\IfFileExists{../results/tables/macros.tex}{\input{../results/tables/macros.tex}}{}
+\providecommand{\bestmodel}{\textit{[meilleur modèle]}}
+\providecommand{\bestfone}{\textit{[F1]}}
+\providecommand{\bestacc}{\textit{[acc.]}}
+\providecommand{\bestmae}{\textit{[MAE]}}
+\providecommand{\bestcomp}{\textit{[compens.]}}
+\providecommand{\ntestimg}{\textit{[N]}}
+\providecommand{\ntestspaces}{\textit{[M]}}
+
+\newtcolorbox{aredig}{colback=Goldenrod!12,colframe=Goldenrod!80!black,title={\textbf{À compléter après exécution des expériences}},breakable}
+
+\begin{document}
+
+% ================= PAGE DE GARDE =================
+\begin{titlepage}
+\centering
+\logo{fstm_logo.png}{6.5cm}
+
+\vspace{2.2cm}
+
+\begin{tcolorbox}[colback=bleuACM!10,colframe=bleuACM,width=\textwidth]
+\centering
+{\Large\bfseries Projet de fin de module -- Apprentissage automatique pour le traitement d'images}\\[0.4cm]
+{\LARGE\bfseries\color{bleuACM} Repérage des places libres dans un parking}\\[0.4cm]
+{\large Classification des places (ML et Deep Learning) sur le jeu PKLot}\\[0.2cm]
+{\normalsize Projet 11 -- 3\ieme{} année cycle ingénieur IDSI}
+\end{tcolorbox}
+
+\vspace{1.5cm}
+{\large\textbf{Réalisé par :}}\\[0.2cm]
+AIT TALEB Ibrahim\\[0.8cm]
+{\large\textbf{Encadrant :}}\\[0.2cm]
+Pr.\ Adil CHAKHTOUNA\\[1cm]
+
+\vfill
+\textit{Filière : IDSI (S5)}\\[0.3cm]
+Année universitaire 2026--2027
+\end{titlepage}
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\input{chap0_resume}
+
+\tableofcontents
+\newpage
+
+\input{chap1_intro}
+\input{chap2_etat_art}
+\input{chap3_donnees}
+\input{chap4_methode}
+\input{chap5_application}
+\input{chap6_resultats}
+\input{chap7_conclusion}
+\input{biblio_annexes}
+
+\end{document}
