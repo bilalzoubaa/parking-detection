@@ -37,10 +37,9 @@ def _rect_to_contour(cx, cy, w, h, angle_deg) -> np.ndarray:
     return order_points(box)
 
 
-def parse_xml(xml_path: str | Path) -> list[dict]:
-    """Retourne la liste des places annotées : id, occupied (0/1), contour (4x2), centre."""
+def _parse_xml_root(root: ET.Element) -> list[dict]:
+    """Extract labeled parking spaces from a parsed PKLot XML root element."""
     spaces = []
-    root = ET.parse(str(xml_path)).getroot()
     for sp in root.iter("space"):
         occ = sp.get("occupied")
         if occ is None:                         # place non étiquetée -> ignorée
@@ -56,6 +55,16 @@ def parse_xml(xml_path: str | Path) -> list[dict]:
         spaces.append({"id": int(sp.get("id")), "occupied": int(occ),
                        "contour": pts, "center": pts.mean(axis=0)})
     return spaces
+
+
+def parse_xml(xml_path: str | Path) -> list[dict]:
+    """Retourne la liste des places annotées : id, occupied (0/1), contour (4x2), centre."""
+    return _parse_xml_root(ET.parse(str(xml_path)).getroot())
+
+
+def parse_xml_bytes(xml_bytes: bytes) -> list[dict]:
+    """Parse labeled parking spaces directly from XML bytes without temp files."""
+    return _parse_xml_root(ET.fromstring(xml_bytes))
 
 
 def filter_roi(spaces: list[dict], roi: tuple[float, float, float, float] | None) -> list[dict]:
