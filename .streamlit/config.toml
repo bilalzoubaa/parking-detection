@@ -1,0 +1,22 @@
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+font = "sans-serif"
+baseRadius = "12px"
+buttonRadius = "10px"
+
+[theme.light]
+primaryColor = "#1d4ed8"
+backgroundColor = "#f7f9fc"
+secondaryBackgroundColor = "#eef2f8"
+textColor = "#0f1e33"
+linkColor = "#1d4ed8"
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#ffffff"
