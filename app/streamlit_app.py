@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.ui_theme import inject_theme, render_hero  # noqa: E402
+from app.ui_theme import inject_theme, render_hero, render_navbar  # noqa: E402
 from app.views.image_detection import render_image_detection  # noqa: E402
+from app.views.model_metrics import render_model_metrics  # noqa: E402
 from app.views.video_analysis import render_video_analysis  # noqa: E402
 from parking import pklot  # noqa: E402
 from parking.inference import SpaceClassifier, get_model_label, list_models  # noqa: E402
@@ -39,16 +40,18 @@ def _discover_configs(configs_dir: Path) -> list[str]:
     return sorted(p.stem.replace("spaces_", "") for p in configs_dir.glob("spaces_*.json"))
 
 
-def _default_model_index(model_paths: list[Path], best_file: Path) -> int:
-    if best_file.exists():
-        try:
-            best_name = Path(json.loads(best_file.read_text(encoding="utf-8"))["path"]).name
-            names = [m.name for m in model_paths]
-            if best_name in names:
-                return names.index(best_name)
-        except Exception:
-            pass
-    return 0
+def _best_model_name(best_file: Path) -> str | None:
+    if not best_file.exists():
+        return None
+    try:
+        return Path(json.loads(best_file.read_text(encoding="utf-8"))["path"]).stem
+    except Exception:
+        return None
+
+
+def _default_model_index(model_paths: list[Path], best_name: str | None) -> int:
+    names = [m.stem for m in model_paths]
+    return names.index(best_name) if best_name in names else 0
 
 
 def main() -> None:
@@ -60,6 +63,8 @@ def main() -> None:
                  "Run scripts 01–04 first.")
         st.stop()
 
+    best_name = _best_model_name(ROOT / "models" / "best.json")
+
     with st.sidebar:
         st.markdown("## ⚙️ Configuration")
         camera = st.selectbox("Parking Camera Layout", cams)
@@ -68,20 +73,25 @@ def main() -> None:
             f"{len(cfg['spaces'])} spaces · Reference {cfg['image_width']}×{cfg['image_height']} px"
         )
 
-        default_idx = _default_model_index(models, ROOT / "models" / "best.json")
         selected_model_path = st.selectbox(
             "Classification Model",
             models,
-            index=default_idx,
+            index=_default_model_index(models, best_name),
             format_func=lambda p: f"{get_model_label(p.stem)} ({p.suffix})",
         )
-        clf = get_classifier(str(selected_model_path))
+        try:
+            clf = get_classifier(str(selected_model_path))
+        except Exception as exc:
+            st.error(f"Failed to load model `{selected_model_path.name}`: {exc}")
+            st.stop()
 
-        val_f1 = clf.metadata.get("val", {}).get("f1_occ")
-        if val_f1 is not None:
-            st.caption(f"Family: **{clf.family}** · Val F1: **{val_f1:.4f}** · Default thr: **{clf.threshold:.2f}**")
-        else:
-            st.caption(f"Family: **{clf.family}** · Default threshold: **{clf.threshold:.2f}**")
+        val = clf.metadata.get("val", {})
+        bits = [f"Family: **{clf.family}**", f"Default thr: **{clf.threshold:.2f}**"]
+        if val.get("f1_occ") is not None:
+            bits.insert(0, f"Val F1: **{val['f1_occ']:.4f}**")
+        st.caption(" · ".join(bits))
+        if best_name == clf.name:
+            st.caption("⭐ Selected as best model by `04_evaluate.py`")
 
         threshold = st.slider(
             "Occupancy Threshold",
@@ -89,6 +99,7 @@ def main() -> None:
             max_value=0.95,
             value=float(clf.threshold),
             step=0.05,
+            key=f"threshold_{clf.name}",
             help="A parking space is classified as Occupied when P(occupied) >= threshold.",
         )
 
@@ -98,6 +109,7 @@ def main() -> None:
         show_probs = st.checkbox("Show confidence (%)", value=False)
         overlay_alpha = st.slider("Overlay opacity", 0.10, 0.65, 0.30, 0.05)
 
+    render_navbar(ROOT)
     render_hero(
         ROOT,
         title="Smart Parking Occupancy Detection",
@@ -107,7 +119,9 @@ def main() -> None:
         ),
     )
 
-    tab_img, tab_vid = st.tabs(["🖼️ Image Detection", "🎥 Video Analysis"])
+    tab_img, tab_vid, tab_metrics = st.tabs(
+        ["🖼️ Image Detection", "🎥 Video Analysis", "📊 Model Metrics"]
+    )
     with tab_img:
         render_image_detection(
             root=ROOT,
@@ -129,6 +143,8 @@ def main() -> None:
             show_probs=show_probs,
             overlay_alpha=overlay_alpha,
         )
+    with tab_metrics:
+        render_model_metrics(ROOT, clf)
 
 
 if __name__ == "__main__":
