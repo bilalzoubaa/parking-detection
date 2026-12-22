@@ -30,7 +30,7 @@ class TestFeature1ImageDetection(unittest.TestCase):
 
     def test_models_exist(self):
         names = {m.stem for m in self.models}
-        self.assertTrue({"hog_linsvm", "hog_rbfsvm", "lbp_hsv_rf", "fusion_hgb"}.issubset(names))
+        self.assertEqual(names, {"hog_linsvm", "lbp_hsv_rf", "small_cnn"})
 
     def test_parse_xml_bytes_matches_parse_xml(self):
         from_path = pklot.parse_xml(self.demo_full_xml)

@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 from app.ui_theme import inject_theme, render_hero, render_navbar  # noqa: E402
 from app.views.image_detection import render_image_detection  # noqa: E402
+from app.views.model_comparison import render_model_comparison  # noqa: E402
 from app.views.model_metrics import render_model_metrics  # noqa: E402
 from app.views.video_analysis import render_video_analysis  # noqa: E402
 from parking import pklot  # noqa: E402
@@ -114,13 +115,14 @@ def main() -> None:
         ROOT,
         title="Smart Parking Occupancy Detection",
         subtitle=(
-            "PKLot patch-based classification using HOG+SVM, Random Forest, Fusion Gradient Boosting, "
-            "and PyTorch CNN / MobileNetV2 — preserving fixed-camera perspective geometry."
+            "PKLot patch-based classification using 3 active models: "
+            "HOG + Linear SVM, LBP + HSV + Random Forest, and Small CNN (PyTorch) — "
+            "preserving fixed-camera perspective geometry."
         ),
     )
 
-    tab_img, tab_vid, tab_metrics = st.tabs(
-        ["🖼️ Image Detection", "🎥 Video Analysis", "📊 Model Metrics"]
+    tab_img, tab_vid, tab_cmp, tab_metrics = st.tabs(
+        ["🖼️ Image Detection", "🎥 Video Analysis", "⚖️ Model Comparison", "📊 Model Metrics"]
     )
     with tab_img:
         render_image_detection(
@@ -143,6 +145,8 @@ def main() -> None:
             show_probs=show_probs,
             overlay_alpha=overlay_alpha,
         )
+    with tab_cmp:
+        render_model_comparison(ROOT)
     with tab_metrics:
         render_model_metrics(ROOT, clf)
 
