@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from app.ui_theme import render_kpi, render_meta_pills
-from parking.inference import SpaceClassifier
+from parking.inference import ACTIVE_MODELS, SpaceClassifier, get_model_label
 
 
 def _metrics_signature(root: Path) -> float:
@@ -27,7 +27,7 @@ def load_all_metrics(root: str, signature: float) -> dict:
             data = json.loads(meta_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if "val" in data:
+        if "val" in data and meta_path.stem in ACTIVE_MODELS:
             val[meta_path.stem] = data
 
     test: dict = {}
@@ -144,8 +144,8 @@ def render_model_metrics(root: Path, clf: SpaceClassifier) -> None:
         )
         st.dataframe(cm.style.background_gradient(cmap="Blues"), width="stretch")
 
-    with st.expander("Compare all models (test set)", expanded=False):
-        test_all = metrics["test"].get("models", {})
+    with st.expander("Compare all active models (test set)", expanded=False):
+        test_all = {k: v for k, v in metrics["test"].get("models", {}).items() if k in ACTIVE_MODELS}
         if not test_all:
             st.info("No `results/summary.json` yet — run `scripts/04_evaluate.py`.")
         else:
@@ -153,20 +153,21 @@ def render_model_metrics(root: Path, clf: SpaceClassifier) -> None:
             for name, data in test_all.items():
                 p, c = data.get("patch", {}), data.get("count", {})
                 rows.append({
-                    "Model": name,
+                    "Model": get_model_label(name),
                     "Family": data.get("family", "—"),
-                    "F1 (occ)": p.get("f1_occ"),
                     "Accuracy": p.get("accuracy"),
+                    "Precision": p.get("precision_occ"),
+                    "Recall": p.get("recall_occ"),
+                    "F1 (occ)": p.get("f1_occ"),
                     "AUC": p.get("auc"),
                     "MAE (free count)": c.get("mae"),
-                    "RMSE": c.get("rmse"),
-                    "Exact %": c.get("exact_pct"),
                     "ms/space": data.get("ms_per_space"),
+                    "Size (KB)": data.get("model_size_kb"),
                 })
             df = pd.DataFrame(rows).set_index("Model").sort_values("F1 (occ)", ascending=False)
             styled = df.style.highlight_max(
-                subset=["F1 (occ)", "Accuracy", "AUC", "Exact %"], color="#d4efdf"
+                subset=["Accuracy", "Precision", "Recall", "F1 (occ)", "AUC"], color="#d4efdf"
             ).highlight_min(
-                subset=["MAE (free count)", "RMSE", "ms/space"], color="#d4efdf"
+                subset=["MAE (free count)", "ms/space", "Size (KB)"], color="#d4efdf"
             )
             st.dataframe(styled, width="stretch")

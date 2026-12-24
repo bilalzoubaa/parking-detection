@@ -1,1 +1,8 @@
-{"best": "lbp_hsv_rf", "path": "models\\lbp_hsv_rf.joblib"}
+{
+ "best": "small_cnn",
+ "label": "Small CNN",
+ "path": "models\\small_cnn.pt",
+ "criterion": "Highest test F1 (occupied), tie-broken by test Accuracy, lowest count MAE, and lowest ms/space",
+ "test_f1_occ": 1.0,
+ "test_accuracy": 1.0
+}

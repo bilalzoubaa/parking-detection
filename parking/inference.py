@@ -10,13 +10,18 @@ import numpy as np
 
 from .pklot import PATCH_SIZE, extract_patches, parse_xml, parse_xml_bytes
 
+ACTIVE_MODELS = ["hog_linsvm", "lbp_hsv_rf", "small_cnn"]
+
 MODEL_LABELS = {
     "hog_linsvm": "HOG + Linear SVM",
-    "hog_rbfsvm": "HOG + PCA + RBF SVM",
     "lbp_hsv_rf": "LBP + HSV + Random Forest",
-    "fusion_hgb": "Fusion (HOG+LBP+HSV) + HistGB",
-    "small_cnn": "Small CNN (PyTorch)",
-    "mobilenetv2": "MobileNetV2 (PyTorch)",
+    "small_cnn": "Small CNN",
+}
+
+MODEL_FAMILIES = {
+    "hog_linsvm": "ML",
+    "lbp_hsv_rf": "ML",
+    "small_cnn": "DL",
 }
 
 
@@ -57,11 +62,16 @@ class SpaceClassifier:
         return predict_proba_dl(self._m, patches, self._size)
 
 
-def list_models(models_dir: str | Path = "models") -> list[Path]:
+def list_models(models_dir: str | Path = "models", active_only: bool = True) -> list[Path]:
     d = Path(models_dir)
     if not d.exists():
         return []
-    return sorted([p for p in d.glob("*") if p.suffix in (".joblib", ".pt")])
+    found = [p for p in d.iterdir() if p.is_file() and p.suffix in (".joblib", ".pt")]
+    if active_only:
+        found = [p for p in found if p.stem in ACTIVE_MODELS]
+        order = {name: i for i, name in enumerate(ACTIVE_MODELS)}
+        return sorted(found, key=lambda p: order.get(p.stem, len(order)))
+    return sorted(found)
 
 
 def align_ground_truth(xml_source: bytes | str | Path, spaces: list[dict]) -> tuple[np.ndarray | None, int]:

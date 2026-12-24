@@ -1,11 +1,10 @@
 \begin{center}\small
-\begin{tabular}{llccccc}
+\begin{tabular}{llccccccc}
 \toprule
-\textbf{Modèle} & \textbf{Famille} & \textbf{Accuracy} & \textbf{Rappel} & \textbf{F1} & \textbf{AUC} & \textbf{ms/place} \\ \midrule
-fusion\_hgb & ML & 0{,}997 & 0{,}993 & 0{,}996 & 1{,}000 & 3{,}159 \\
-hog\_linsvm & ML & 0{,}992 & 0{,}992 & 0{,}990 & 0{,}999 & \textbf{0{,}543} \\
-hog\_rbfsvm & ML & 0{,}996 & \textbf{0{,}999} & 0{,}995 & 1{,}000 & 0{,}708 \\
-lbp\_hsv\_rf & ML & \textbf{0{,}997} & \textbf{0{,}999} & \textbf{0{,}997} & \textbf{1{,}000} & 0{,}855 \\
+\textbf{Modèle} & \textbf{Famille} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{AUC} & \textbf{ms/place} & \textbf{Taille (KB)} \\ \midrule
+hog\_linsvm & ML & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & 7{,}730 & \textbf{80{,}500} \\
+lbp\_hsv\_rf & ML & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & 1{,}457 & 2025{,}450 \\
+small\_cnn & DL & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{1{,}000} & \textbf{0{,}522} & 392{,}460 \\
 \bottomrule
 \end{tabular}
 \end{center}
